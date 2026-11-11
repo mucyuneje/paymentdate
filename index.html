@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="An automatic payment calendar for October to December 2026. Auto-crossing starts October 15 at 5,000 per day.">
+  <meta name="theme-color" content="#f3efe6">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PaymentDate">
+  <title>PaymentDate — Oct to Dec 2026</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="header-top">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Payment calendar</p>
+        <div class="header-actions">
+          <button type="button" id="install-btn" class="install-btn" hidden>Install app</button>
+          <span class="year">2026</span>
+        </div>
+      </div>
+
+      <h1>payment<span class="brand-date">date</span><span class="brand-dot" aria-hidden="true">.</span></h1>
+
+      <div class="header-bottom">
+        <p class="months">October — December</p>
+        <p class="hint">Auto-crossing starts October 15 · future dates can be marked</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="summary" aria-label="Payment total">
+        <div class="summary-main" aria-live="polite">
+          <span id="crossed-amount" class="count">0</span>
+          <span class="summary-title">total</span>
+          <span class="summary-sub"><span id="crossed-count">0</span> <span id="crossed-label">days crossed</span> × 5,000</span>
+        </div>
+        <span class="rate">5,000 / day</span>
+      </section>
+
+      <div id="calendars" class="calendars"></div>
+    </main>
+
+    <p class="save-note">Past dates cross off automatically from October 15. Future marks are saved on this device.</p>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
