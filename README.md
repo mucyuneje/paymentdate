@@ -1,6 +1,6 @@
 # PaymentDate
 
-A small payment calendar for **October–December 2026**. Dates cross off automatically from **October 15**, and each crossed day adds **5,000**. Future dates can be marked in advance.
+A small payment calendar for **October–December 2026**. Dates cross off automatically from **October 15**, and each crossed day adds **5,000**. You can tap any date to manually cross or uncross it (including before October 15 and past/auto-crossed dates).
 
 ## Run it
 
@@ -32,4 +32,4 @@ Open `script.js` to change:
 - `AUTO_START_KEY` — first date that crosses automatically (currently `"2026-10-15"`)
 - `MONTHS` — the months shown on the calendar
 
-Future marks are stored locally on the device. Automatic dates are calculated from the current date, so no server is needed.
+Manual marks/overrides are stored locally on the device. Automatic dates are calculated from the current date, so no server is needed.

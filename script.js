@@ -8,6 +8,7 @@ const MONTHS = [
 ];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const STORAGE_KEY = "paymentdate-crossed-2026";
+const OVERRIDES_STORAGE_KEY = "paymentdate-overrides-2026";
 
 const pad = (value) => String(value).padStart(2, "0");
 const amountFormatter = new Intl.NumberFormat("en-US");
@@ -39,24 +40,37 @@ function isValidDateKey(key) {
   return year === YEAR && month >= 10 && month <= 12 && day >= 1 && day <= lastDayOfMonth;
 }
 
-// Only future manual marks need saving. Past and current dates are automatic.
-function loadManualCrossedDates(todayKey) {
+function loadManualOverrides(todayKey) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(saved)) {
-      return new Set();
+    const saved = JSON.parse(localStorage.getItem(OVERRIDES_STORAGE_KEY) || "null");
+    if (saved && Array.isArray(saved.on) && Array.isArray(saved.off)) {
+      return {
+        on: new Set(saved.on.filter((key) => isValidDateKey(key))),
+        off: new Set(saved.off.filter((key) => isValidDateKey(key)))
+      };
     }
-    return new Set(
-      saved.filter((key) => isValidDateKey(key) && key >= AUTO_START_KEY && key > todayKey)
-    );
+
+    // Migrate legacy future-only marks.
+    const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (Array.isArray(legacy)) {
+      return {
+        on: new Set(legacy.filter((key) => isValidDateKey(key) && key > todayKey)),
+        off: new Set()
+      };
+    }
   } catch {
-    return new Set();
+    // Ignore invalid storage.
   }
+
+  return { on: new Set(), off: new Set() };
 }
 
-function saveManualCrossedDates() {
+function saveManualOverrides() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...manualCrossedDates]));
+    localStorage.setItem(
+      OVERRIDES_STORAGE_KEY,
+      JSON.stringify({ on: [...manualOnDates], off: [...manualOffDates] })
+    );
   } catch {
     // The calendar still works if storage is unavailable.
   }
@@ -81,8 +95,17 @@ function getAutomaticCrossedDates(todayKey) {
 
 let todayKey = getTodayKey();
 const automaticCrossedDates = getAutomaticCrossedDates(todayKey);
-const manualCrossedDates = loadManualCrossedDates(todayKey);
-const crossedDates = new Set([...automaticCrossedDates, ...manualCrossedDates]);
+const manualOverrides = loadManualOverrides(todayKey);
+const manualOnDates = manualOverrides.on;
+const manualOffDates = manualOverrides.off;
+
+function computeCrossedDates() {
+  const dates = new Set([...automaticCrossedDates, ...manualOnDates]);
+  manualOffDates.forEach((key) => dates.delete(key));
+  return dates;
+}
+
+const crossedDates = computeCrossedDates();
 
 const calendarsEl = document.getElementById("calendars");
 const amountEl = document.getElementById("crossed-amount");
@@ -160,12 +183,10 @@ function createMonth(month, position) {
 
     if (isAutomatic) {
       button.classList.add("is-auto");
-      button.disabled = true;
     }
 
     if (isBeforeStart) {
       button.classList.add("is-before-start");
-      button.disabled = true;
     }
 
     if (key === todayKey) {
@@ -182,8 +203,9 @@ function createMonth(month, position) {
 
 function updateSummary() {
   const count = crossedDates.size;
+  const gross = count * DAILY_RATE;
   countEl.textContent = count;
-  amountEl.textContent = amountFormatter.format(count * DAILY_RATE);
+  amountEl.textContent = amountFormatter.format(gross - 40000);
   crossedLabelEl.textContent = count === 1 ? "day crossed" : "days crossed";
 }
 
@@ -200,15 +222,21 @@ function toggleDate(button) {
   const isNowCrossed = !crossedDates.has(key);
   if (isNowCrossed) {
     crossedDates.add(key);
-    manualCrossedDates.add(key);
+    manualOffDates.delete(key);
+    if (key > todayKey) {
+      manualOnDates.add(key);
+    }
   } else {
     crossedDates.delete(key);
-    manualCrossedDates.delete(key);
+    manualOnDates.delete(key);
+    if (automaticCrossedDates.has(key)) {
+      manualOffDates.add(key);
+    }
   }
 
   button.classList.toggle("is-crossed", isNowCrossed);
   button.setAttribute("aria-pressed", String(isNowCrossed));
-  saveManualCrossedDates();
+  saveManualOverrides();
   updateSummary();
 }
 
@@ -237,19 +265,23 @@ function updateAutomaticDates() {
   const latestAutomaticDates = getAutomaticCrossedDates(todayKey);
 
   latestAutomaticDates.forEach((key) => {
+    const wasAutomatic = automaticCrossedDates.has(key);
     automaticCrossedDates.add(key);
-    crossedDates.add(key);
-    manualCrossedDates.delete(key);
+
+    if (!wasAutomatic && !manualOffDates.has(key)) {
+      crossedDates.add(key);
+    }
+    manualOnDates.delete(key);
 
     const button = calendarsEl.querySelector(`.day[data-date="${key}"]`);
     if (button) {
-      button.classList.add("is-crossed", "is-auto");
-      button.disabled = true;
-      button.setAttribute("aria-pressed", "true");
+      button.classList.add("is-auto");
+      button.classList.toggle("is-crossed", crossedDates.has(key));
+      button.setAttribute("aria-pressed", String(crossedDates.has(key)));
     }
   });
 
-  saveManualCrossedDates();
+  saveManualOverrides();
   updateTodayMarker();
   updateSummary();
 }
