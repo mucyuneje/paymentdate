@@ -9,9 +9,57 @@ const MONTHS = [
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const STORAGE_KEY = "paymentdate-crossed-2026";
 const OVERRIDES_STORAGE_KEY = "paymentdate-overrides-2026";
+const TOTAL_EARNINGS_KEY = "paymentdate-total-earnings";
+const DEFAULT_TOTAL_EARNINGS = 190000;
 
 const pad = (value) => String(value).padStart(2, "0");
 const amountFormatter = new Intl.NumberFormat("en-US");
+
+function loadTotalEarnings() {
+  try {
+    const saved = localStorage.getItem(TOTAL_EARNINGS_KEY);
+    if (saved !== null) {
+      const parsed = Number.parseInt(saved, 10);
+      if (!Number.isNaN(parsed)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_TOTAL_EARNINGS;
+}
+
+function saveTotalEarnings(amount) {
+  try {
+    localStorage.setItem(TOTAL_EARNINGS_KEY, String(amount));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function updateTotalEarningsDisplay() {
+  const total = loadTotalEarnings();
+  const amountEl = document.getElementById("total-amount");
+  if (amountEl) {
+    amountEl.textContent = amountFormatter.format(total);
+  }
+}
+
+function promptUpdateTotalEarnings() {
+  const current = loadTotalEarnings();
+  const input = prompt("Enter total earnings:", amountFormatter.format(current));
+  if (input !== null) {
+    const cleaned = input.replace(/,/g, "").trim();
+    const value = Number.parseInt(cleaned, 10);
+    if (!Number.isNaN(value) && value >= 0) {
+      saveTotalEarnings(value);
+      updateTotalEarningsDisplay();
+    } else {
+      alert("Please enter a valid number");
+    }
+  }
+}
 
 function dateKey(monthIndex, day) {
   return `${YEAR}-${pad(monthIndex + 1)}-${pad(day)}`;
@@ -292,6 +340,7 @@ MONTHS.forEach((month, position) => {
 });
 calendarsEl.append(calendarFragment);
 
+updateTotalEarningsDisplay();
 updateSummary();
 setInterval(updateAutomaticDates, 60_000);
 document.addEventListener("visibilitychange", () => {
@@ -310,6 +359,13 @@ calendarsEl.addEventListener("click", (event) => {
     toggleDate(dayButton);
   }
 });
+
+const totalEarningsEl = document.getElementById("total-earnings");
+if (totalEarningsEl) {
+  totalEarningsEl.addEventListener("dblclick", promptUpdateTotalEarnings);
+  totalEarningsEl.style.cursor = "pointer";
+  totalEarningsEl.title = "Double-click to update total earnings";
+}
 
 // Mobile app install support
 const installBtn = document.getElementById("install-btn");
