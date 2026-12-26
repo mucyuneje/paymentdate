@@ -1,6 +1,13 @@
 # PaymentDate
 
-A small payment calendar for **October–December 2026**. Dates cross off automatically from **October 15**, and each crossed day adds **5,000**. You can tap any date to manually cross or uncross it (including before October 15 and past/auto-crossed dates).
+A mobile-first payment calendar for projects covering **January 2026 – January 2028** (one month shown at a time).
+
+- **Projects** — create multiple projects/clients, switch between them with the chips at the top, and edit them with the **Edit** button. Each project has its own daily rate, deduction, auto-cross start date, disabled days, and payments.
+- **Worked days** — days from the project's auto-cross start up to today cross off automatically. Tap any date to manually mark or unmark it.
+- **Disabled days** — tap **Disable dates**, then tap a date to disable it and give a reason (holiday, sick day, no work…). Disabled days are removed from earnings and can be re-enabled any time.
+- **Payments & balance** — record payments (amount, date, note) per project. The balance card shows **Owed** (earned − paid) and **Paid**.
+
+![legend] Worked = coral crossed day, Disabled = grey crossed day, Today = outlined.
 
 ## Run it
 
@@ -22,14 +29,11 @@ This version is an installable **PWA** (Progressive Web App). It has an app icon
 4. On iPhone/Safari, tap **Share** → **Add to Home Screen**.
 5. Open **PaymentDate** from your home screen.
 
-Installing from a hosted HTTPS address is required for the full app experience. Opening the local file directly still works, but the installable/offline app features are disabled.
-
 ## Settings
 
-Open `script.js` to change:
+Open `script.js` to change defaults:
 
-- `DAILY_RATE` — amount added per crossed day (currently `5000`)
-- `AUTO_START_KEY` — first date that crosses automatically (currently `"2026-10-15"`)
-- `MONTHS` — the months shown on the calendar
+- `DEFAULT_RATE` — default amount added per worked day (currently `5000`)
+- `MIN_YEAR` / `MAX_YEAR` — calendar range (currently `2026` to `2028`)
 
-Manual marks/overrides are stored locally on the device. Automatic dates are calculated from the current date, so no server is needed.
+All data (projects, marks, disabled days, payments) is stored locally in this browser via `localStorage` under `paymentdate-v2`. Existing data from the previous version is migrated automatically on first load. The service worker uses a network-first cache, so deployed updates show up as soon as the device is online.

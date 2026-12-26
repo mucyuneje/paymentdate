@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="An automatic payment calendar for October to December 2026. Auto-crossing starts October 15 at 5,000 per day.">
+  <meta name="description" content="Payment calendar for projects: track worked days, disabled days, payments, and what each client still owes.">
   <meta name="theme-color" content="#f3efe6">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="PaymentDate">
-  <title>PaymentDate — Oct to Dec 2026</title>
+  <title>PaymentDate — Projects &amp; payments</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -22,32 +22,78 @@
         <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Payment calendar</p>
         <div class="header-actions">
           <button type="button" id="install-btn" class="install-btn" hidden>Install app</button>
-          <span class="year">2026</span>
+          <span class="year">2026 – 28</span>
         </div>
       </div>
 
-      <h1 id="total-earnings"><span id="total-amount">190,000</span> <span class="brand-date">total</span></h1>
+      <div class="projects-bar">
+        <div id="project-chips" class="project-chips" role="group" aria-label="Projects"></div>
+        <button type="button" id="edit-project-btn" class="ghost-btn" aria-label="Edit active project">Edit</button>
+      </div>
+
+      <h1 id="total-earnings"><span id="total-amount">0</span> <span class="brand-date">total</span></h1>
 
       <div class="header-bottom">
-        <p class="months">October — December</p>
-          <p class="hint">Tap any date to mark or unmark · auto-crossing from October 15</p>
+        <p class="months" id="calc-line">0 days worked</p>
+        <span class="rate" id="rate-pill">5,000 / day</span>
       </div>
     </header>
 
     <main>
-      <section class="summary" aria-label="Payment total">
-        <div class="summary-main" aria-live="polite">
-          <span id="crossed-amount" class="count">0</span>
-          <span class="summary-title">total</span>
-          <span class="summary-sub"><span id="crossed-count">0</span> <span id="crossed-label">days crossed</span> × 5,000 − 40,000</span>
+      <section class="balance-card" aria-label="Payments for active project">
+        <div class="balance-stats">
+          <div class="stat">
+            <span class="stat-label">Owed</span>
+            <span class="stat-value is-owed" id="owed-amount">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Paid</span>
+            <span class="stat-value" id="paid-amount">0</span>
+          </div>
         </div>
-        <span class="rate">5,000 / day</span>
+        <button type="button" id="payments-btn" class="pill-btn">Payments</button>
       </section>
 
-      <div id="calendars" class="calendars"></div>
-    </main>
+      <section class="calendar-section" aria-label="Calendar">
+        <div class="month-nav">
+          <button type="button" id="prev-month" class="nav-btn" aria-label="Previous month">‹</button>
+          <button type="button" id="month-label" class="month-title" aria-label="Choose month">
+            <span id="month-label-text">December 2026</span>
+            <span class="caret" aria-hidden="true">▾</span>
+          </button>
+          <button type="button" id="next-month" class="nav-btn" aria-label="Next month">›</button>
+        </div>
 
-    <p class="save-note">Past dates cross off automatically from October 15. Your manual marks are saved on this device.</p>
+        <div class="calendar-tools">
+          <button type="button" id="disable-mode-btn" class="mode-btn" aria-pressed="false">Disable dates</button>
+          <button type="button" id="today-btn" class="today-btn">Today</button>
+        </div>
+
+        <p class="hint" id="calendar-hint">Tap a date to mark or unmark it as worked.</p>
+
+        <section class="month" id="month-card" aria-labelledby="month-title-label">
+          <div class="month-head">
+            <h2 id="month-title-label">December</h2>
+            <span class="month-stats" id="month-stats">0 worked</span>
+          </div>
+
+          <div class="weekdays" id="weekdays" aria-hidden="true"></div>
+          <div class="days" id="days"></div>
+
+          <div class="legend" aria-hidden="true">
+            <span class="legend-item"><span class="legend-dot is-worked"></span> Worked</span>
+            <span class="legend-item"><span class="legend-dot is-disabled"></span> Disabled</span>
+            <span class="legend-item"><span class="legend-dot is-today"></span> Today</span>
+          </div>
+        </section>
+      </section>
+
+      <p class="save-note">Saved on this device. Auto-crossed days add up from the project's start date to today.</p>
+    </main>
+  </div>
+
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden>
+    <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="Dialog" tabindex="-1"></section>
   </div>
 
   <script src="script.js"></script>

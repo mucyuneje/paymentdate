@@ -2,7 +2,7 @@
   "id": "./",
   "name": "PaymentDate",
   "short_name": "PaymentDate",
-  "description": "An automatic payment calendar from October to December 2026. Auto-crossing starts October 15 at 5,000 per day.",
+  "description": "Track projects, worked days, disabled days, payments, and what each client still owes.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
