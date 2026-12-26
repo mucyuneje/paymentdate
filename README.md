@@ -2,10 +2,11 @@
 
 A mobile-first payment calendar for projects covering **January 2026 – January 2028** (one month shown at a time).
 
-- **Projects** — create multiple projects/clients, switch between them with the chips at the top, and edit them with the **Edit** button. Each project has its own daily rate, deduction, auto-cross start date, disabled days, and payments.
+- **Projects** — create multiple projects/clients, switch between them with the chips at the top, and edit them with the **Edit** button. Each project has its own rates, deduction, auto-cross start date, disabled days, and payments.
+- **Changing daily rates** — in **Edit project** → **Rate changes**, add the first date a new rate applies (e.g. 7,000/day until Oct 6, then 5,000/day from Oct 7). Each worked day uses the rate active on that day.
 - **Worked days** — days from the project's auto-cross start up to today cross off automatically. Tap any date to manually mark or unmark it.
 - **Disabled days** — tap **Disable dates**, then tap a date to disable it and give a reason (holiday, sick day, no work…). Disabled days are removed from earnings and can be re-enabled any time.
-- **Payments & balance** — record payments (amount, date, note) per project. The balance card shows **Owed** (earned − paid) and **Paid**.
+- **Payments & balance** — record money received (amount, date, note) in **Payments**. The plain formula: **Still owed = total earned − paid**. Total earned = sum of each worked day × its daily rate, minus the optional one-time deduction.
 
 ![legend] Worked = coral crossed day, Disabled = grey crossed day, Today = outlined.
 

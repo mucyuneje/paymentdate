@@ -41,17 +41,29 @@
 
     <main>
       <section class="balance-card" aria-label="Payments for active project">
-        <div class="balance-stats">
-          <div class="stat">
-            <span class="stat-label">Owed</span>
-            <span class="stat-value is-owed" id="owed-amount">0</span>
+        <div class="balance-main">
+          <div class="balance-stats">
+            <div class="stat">
+              <span class="stat-label">Still owed</span>
+              <span class="stat-value is-owed" id="owed-amount">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Paid</span>
+              <span class="stat-value" id="paid-amount">0</span>
+            </div>
           </div>
-          <div class="stat">
-            <span class="stat-label">Paid</span>
-            <span class="stat-value" id="paid-amount">0</span>
-          </div>
+          <button type="button" id="payments-btn" class="pill-btn">Payments</button>
         </div>
-        <button type="button" id="payments-btn" class="pill-btn">Payments</button>
+        <p class="balance-formula" id="balance-formula">Still owed = total earned − paid</p>
+      </section>
+
+      <section class="rates-card" aria-label="Daily rates">
+        <div class="rates-head">
+          <h2>Daily rates</h2>
+          <button type="button" id="edit-rates-btn" class="text-btn">Edit rates</button>
+        </div>
+        <ul class="rates-list" id="rates-list"></ul>
+        <p class="rates-note" id="rates-note">Earned = each worked day × its daily rate.</p>
       </section>
 
       <section class="calendar-section" aria-label="Calendar">

@@ -116,6 +116,26 @@ function sanitizeDisabled(map) {
   return result;
 }
 
+function sanitizeRateChanges(list) {
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  const byDate = new Map();
+  list.forEach((item) => {
+    if (!item || typeof item !== "object") {
+      return;
+    }
+    const rate = Number(item.rate);
+    if (!isValidDateKey(item.from) || !Number.isFinite(rate) || rate < 0) {
+      return;
+    }
+    byDate.set(item.from, rate);
+  });
+  return [...byDate.entries()]
+    .map(([from, rate]) => ({ from, rate }))
+    .sort((a, b) => a.from.localeCompare(b.from));
+}
+
 function sanitizePayments(list) {
   if (!Array.isArray(list)) {
     return [];
@@ -151,6 +171,7 @@ function normalizeProject(raw) {
     id: typeof p.id === "string" && p.id ? p.id : uid(),
     name: typeof p.name === "string" && p.name.trim() ? p.name.trim().slice(0, 60) : "Project",
     rate: Number.isFinite(rate) && rate >= 0 ? rate : DEFAULT_RATE,
+    rateChanges: sanitizeRateChanges(p.rateChanges),
     deduction: Number.isFinite(deduction) ? deduction : 0,
     autoStart: isValidDateKey(p.autoStart) ? p.autoStart : "",
     disabled: sanitizeDisabled(p.disabled),
@@ -260,6 +281,72 @@ function getActiveProject() {
 
 /* ---------- Computations ---------- */
 
+function previousDayKey(key) {
+  const date = parseDateParts(key);
+  date.setDate(date.getDate() - 1);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function getRateForDate(project, key) {
+  let rate = project.rate;
+  for (const change of project.rateChanges) {
+    if (change.from <= key) {
+      rate = change.rate;
+    } else {
+      break;
+    }
+  }
+  return rate;
+}
+
+function getRatePeriods(project) {
+  const changes = project.rateChanges;
+  if (!changes.length) {
+    return [{ start: null, end: null, rate: project.rate }];
+  }
+  const periods = [
+    { start: null, end: previousDayKey(changes[0].from), rate: project.rate }
+  ];
+  changes.forEach((change, index) => {
+    const next = changes[index + 1];
+    periods.push({
+      start: change.from,
+      end: next ? previousDayKey(next.from) : null,
+      rate: change.rate
+    });
+  });
+  return periods;
+}
+
+function periodOverlapsRange(period) {
+  const startsInRange = !period.start || period.start <= RANGE_END_KEY;
+  const endsInRange = !period.end || period.end >= RANGE_START_KEY;
+  return startsInRange && endsInRange;
+}
+
+function formatPeriodLabel(period) {
+  if (!period.start && !period.end) {
+    return "All days";
+  }
+  if (!period.start) {
+    return `Until ${formatShortDate(period.end)}`;
+  }
+  if (!period.end) {
+    return `From ${formatShortDate(period.start)}`;
+  }
+  return `${formatShortDate(period.start)} – ${formatShortDate(period.end)}`;
+}
+
+function countCrossedInPeriod(summary, period) {
+  let count = 0;
+  summary.crossed.forEach((key) => {
+    if ((!period.start || key >= period.start) && (!period.end || key <= period.end)) {
+      count += 1;
+    }
+  });
+  return count;
+}
+
 function eachRangeDate(callback) {
   for (let monthIndex = MIN_MONTH_INDEX; monthIndex <= MAX_MONTH_INDEX; monthIndex += 1) {
     const year = Math.floor(monthIndex / 12);
@@ -293,9 +380,13 @@ function getProjectSummary(project) {
   Object.keys(project.disabled).forEach((key) => crossed.delete(key));
 
   const count = crossed.size;
-  const earned = count * project.rate - project.deduction;
+  let gross = 0;
+  crossed.forEach((key) => {
+    gross += getRateForDate(project, key);
+  });
+  const earned = gross - project.deduction;
   const paid = project.payments.reduce((sum, p) => sum + p.amount, 0);
-  return { auto, crossed, count, earned, paid, owed: earned - paid };
+  return { auto, crossed, count, gross, earned, paid, owed: earned - paid };
 }
 
 function monthWorkedStats(project, summary, monthIndex) {
@@ -326,6 +417,10 @@ const calcLineEl = document.getElementById("calc-line");
 const ratePillEl = document.getElementById("rate-pill");
 const owedEl = document.getElementById("owed-amount");
 const paidEl = document.getElementById("paid-amount");
+const balanceFormulaEl = document.getElementById("balance-formula");
+const ratesListEl = document.getElementById("rates-list");
+const ratesNoteEl = document.getElementById("rates-note");
+const editRatesBtn = document.getElementById("edit-rates-btn");
 const paymentsBtn = document.getElementById("payments-btn");
 const prevMonthBtn = document.getElementById("prev-month");
 const nextMonthBtn = document.getElementById("next-month");
@@ -435,15 +530,38 @@ sheetEl.addEventListener("click", (event) => {
 
 /* ---------- Project sheet ---------- */
 
+function projectRateRowHtml(from, rate) {
+  return `
+    <label class="rate-cell">
+      <span>From date</span>
+      <input type="date" name="rateFrom" min="${RANGE_START_KEY}" max="${RANGE_END_KEY}" value="${escapeHtml(from)}" required>
+    </label>
+    <label class="rate-cell">
+      <span>Rate / day</span>
+      <input type="number" name="rateAmount" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(rate))}" placeholder="5000" required>
+    </label>
+    <button type="button" class="rate-remove" aria-label="Remove rate change">×</button>
+  `;
+}
+
 function openProjectSheet(project) {
   const isEdit = Boolean(project);
   const activeProject = getActiveProject();
-  const draft = project || {
-    name: "",
-    rate: activeProject.rate,
-    deduction: 0,
-    autoStart: ""
-  };
+  const draft = project
+    ? {
+        name: project.name,
+        rate: project.rate,
+        rateChanges: project.rateChanges.map((c) => ({ ...c })),
+        deduction: project.deduction,
+        autoStart: project.autoStart
+      }
+    : {
+        name: "",
+        rate: activeProject.rate,
+        rateChanges: [],
+        deduction: 0,
+        autoStart: ""
+      };
   const canDelete = isEdit && state.projects.length > 1;
 
   const html = `
@@ -458,13 +576,21 @@ function openProjectSheet(project) {
       </label>
       <div class="field-row">
         <label class="field">
-          <span>Rate per day</span>
+          <span>Base daily rate</span>
           <input name="rate" type="number" inputmode="decimal" min="0" step="any" required value="${escapeHtml(String(draft.rate))}">
         </label>
         <label class="field">
-          <span>Deduction</span>
+          <span>Deduction <em>(once)</em></span>
           <input name="deduction" type="number" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(draft.deduction))}">
         </label>
+      </div>
+      <div class="rate-editor">
+        <div class="rate-editor-head">
+          <span>Rate changes <em>(optional)</em></span>
+          <button type="button" class="text-btn" id="add-rate-change">+ Add rate change</button>
+        </div>
+        <p class="field-hint">When the daily rate changes, add the first date it applies. Example: 7,000/day until Oct 6, then 5,000/day from Oct 7.</p>
+        <div id="rate-rows" class="rate-rows"></div>
       </div>
       <label class="field">
         <span>Auto-cross from <em>(optional)</em></span>
@@ -483,6 +609,37 @@ function openProjectSheet(project) {
     animate: true,
     onMount(sheet) {
       const form = sheet.querySelector("#project-form");
+      const rowsEl = sheet.querySelector("#rate-rows");
+
+      function addRateRow(change = { from: "", rate: "" }) {
+        const row = document.createElement("div");
+        row.className = "rate-row";
+        row.innerHTML = projectRateRowHtml(change.from, change.rate);
+        row.querySelector(".rate-remove").addEventListener("click", () => row.remove());
+        rowsEl.append(row);
+        return row;
+      }
+
+      draft.rateChanges.forEach((change) => addRateRow(change));
+
+      sheet.querySelector("#add-rate-change").addEventListener("click", () => {
+        const lastRow = rowsEl.lastElementChild;
+        const lastDate = lastRow ? lastRow.querySelector('[name="rateFrom"]').value : "";
+        let defaultFrom = "";
+        if (lastDate && isValidDateKey(lastDate)) {
+          const next = parseDateParts(lastDate);
+          next.setDate(next.getDate() + 1);
+          defaultFrom = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+        }
+        if (!defaultFrom || !isValidDateKey(defaultFrom)) {
+          defaultFrom = todayKey;
+        }
+        const row = addRateRow({ from: defaultFrom, rate: draft.rate });
+        const dateInput = row.querySelector('[name="rateFrom"]');
+        if (dateInput) {
+          dateInput.focus();
+        }
+      });
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -511,9 +668,32 @@ function openProjectSheet(project) {
           return;
         }
 
+        const rateChanges = [];
+        let rateChangesValid = true;
+        rowsEl.querySelectorAll(".rate-row").forEach((row) => {
+          const fromInput = row.querySelector('[name="rateFrom"]');
+          const amountInput = row.querySelector('[name="rateAmount"]');
+          const from = fromInput.value;
+          const amount = Number(amountInput.value);
+          if (!isValidDateKey(from) || !Number.isFinite(amount) || amount < 0) {
+            rateChangesValid = false;
+            if (!isValidDateKey(from)) {
+              fromInput.focus();
+            } else {
+              amountInput.focus();
+            }
+            return;
+          }
+          rateChanges.push({ from, rate: amount });
+        });
+        if (!rateChangesValid) {
+          return;
+        }
+
         if (isEdit) {
           project.name = name.slice(0, 60);
           project.rate = rate;
+          project.rateChanges = sanitizeRateChanges(rateChanges);
           project.deduction = deduction;
           project.autoStart = autoStart;
         } else {
@@ -521,6 +701,7 @@ function openProjectSheet(project) {
             id: uid(),
             name,
             rate,
+            rateChanges,
             deduction,
             autoStart,
             disabled: {},
@@ -583,9 +764,11 @@ function paymentsSheetHtml(project, summary) {
       <h2>Payments</h2>
       <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
     </div>
+    <p class="sheet-note">Money you received from this client. Every payment is subtracted from total earned to show what is still owed.</p>
     <div class="payment-totals">
+      <div><span>Earned</span><strong>${formatMoney(summary.earned)}</strong></div>
       <div><span>Paid</span><strong>${formatMoney(summary.paid)}</strong></div>
-      <div><span>Owed</span><strong>${formatMoney(summary.owed)}</strong></div>
+      <div><span>Still owed</span><strong>${formatMoney(summary.owed)}</strong></div>
     </div>
     <form id="payment-form" class="form payment-form">
       <div class="field-row">
@@ -803,19 +986,76 @@ function renderChips() {
   projectChipsEl.append(addBtn);
 }
 
+function renderRates() {
+  const project = getActiveProject();
+  const summary = getProjectSummary(project);
+  const periods = getRatePeriods(project).filter(periodOverlapsRange);
+
+  ratesListEl.innerHTML = "";
+
+  periods.forEach((period) => {
+    const worked = countCrossedInPeriod(summary, period);
+    const li = document.createElement("li");
+    li.className = "rate-item";
+
+    const info = document.createElement("div");
+    info.className = "rate-info";
+
+    const label = document.createElement("strong");
+    label.textContent = formatPeriodLabel(period);
+    const days = document.createElement("span");
+    days.textContent = `${worked} ${worked === 1 ? "day" : "days"} worked`;
+    info.append(label, days);
+
+    const amount = document.createElement("span");
+    amount.className = "rate-amount";
+    amount.textContent = `${formatMoney(period.rate)} / day`;
+
+    li.append(info, amount);
+    ratesListEl.append(li);
+  });
+
+  ratesNoteEl.textContent =
+    "Earned = each worked day × its daily rate" +
+    (project.deduction ? `, minus a ${formatMoney(project.deduction)} deduction` : "") +
+    ".";
+}
+
 function renderSummary() {
   const project = getActiveProject();
   const summary = getProjectSummary(project);
+  const periods = getRatePeriods(project).filter(periodOverlapsRange);
 
   totalAmountEl.textContent = formatMoney(summary.earned);
-  calcLineEl.textContent =
-    `${summary.count} ${summary.count === 1 ? "day" : "days"} worked × ${formatMoney(project.rate)}` +
-    (project.deduction ? ` − ${formatMoney(project.deduction)}` : "");
-  ratePillEl.textContent = `${formatMoney(project.rate)} / day`;
+
+  let calc = `${summary.count} ${summary.count === 1 ? "day" : "days"} worked`;
+  if (!project.rateChanges.length) {
+    calc += ` × ${formatMoney(project.rate)}`;
+  } else {
+    const sequence = [];
+    periods.forEach((period) => {
+      const label = formatMoney(period.rate);
+      if (sequence[sequence.length - 1] !== label) {
+        sequence.push(label);
+      }
+    });
+    calc += ` · ${sequence.join(" → ")} / day`;
+  }
+  if (project.deduction) {
+    calc += ` − ${formatMoney(project.deduction)}`;
+  }
+  calcLineEl.textContent = calc;
+
+  const currentRate = getRateForDate(project, todayKey);
+  ratePillEl.textContent = `${formatMoney(currentRate)} / day now`;
 
   owedEl.textContent = formatMoney(summary.owed);
   owedEl.classList.toggle("is-overpaid", summary.owed < 0);
   paidEl.textContent = formatMoney(summary.paid);
+  balanceFormulaEl.textContent =
+    `Still owed = ${formatMoney(summary.earned)} earned − ${formatMoney(summary.paid)} paid`;
+
+  renderRates();
 }
 
 /* ---------- Calendar rendering ---------- */
@@ -1076,6 +1316,10 @@ projectChipsEl.addEventListener("click", (event) => {
 });
 
 editProjectBtn.addEventListener("click", () => {
+  openProjectSheet(getActiveProject());
+});
+
+editRatesBtn.addEventListener("click", () => {
   openProjectSheet(getActiveProject());
 });
 
