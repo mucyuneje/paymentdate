@@ -249,7 +249,12 @@ function loadState() {
     // Storage unavailable: start fresh.
   }
   if (hasLegacy) {
-    return migrateLegacyState();
+    const migrated = migrateLegacyState();
+    // Ensure rateChanges exists even after migration
+    if (!migrated.projects[0].rateChanges) {
+      migrated.projects[0].rateChanges = [];
+    }
+    return migrated;
   }
 
   const project = createDefaultProject();
